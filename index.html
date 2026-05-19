@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>抓小猫</title>
+  <style>
+    :root {
+      --bg: #fef9f0; --card: #fff; --ink: #3d2c1e; --muted: #8b7355;
+      --accent: #e8826b; --accent2: #f4a460; --success: #6baf7a;
+      --danger: #d9574f; --gold: #f4c542; --pink: #e890a0;
+      --daodao-bg: #fdf0e8; --meimei-bg: #fde8f0;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{
+      font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      background:var(--bg);color:var(--ink);min-height:100vh;min-height:100dvh;
+      display:flex;justify-content:center;align-items:flex-start;padding:20px 16px;
+      -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation
+    }
+    .game{width:min(540px,100%);display:flex;flex-direction:column;gap:10px}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .title{font-size:clamp(22px,5vw,32px);font-weight:800;line-height:1.1}
+    .level-tag{font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
+    .lives{display:flex;gap:4px;font-size:24px;transition:transform 300ms ease}
+    .heart{transition:transform 300ms ease,opacity 300ms ease}
+    .heart.broken{animation:heart-break 500ms ease forwards}
+    @keyframes heart-break{0%{transform:scale(1)}30%{transform:scale(1.3)}60%{transform:scale(1)}80%{transform:scale(1.1)}100%{opacity:.35;transform:scale(.9)}}
+    .timer-section{display:flex;align-items:center;gap:10px}
+    .timer-bar-wrap{flex:1;height:8px;border-radius:99px;background:rgba(61,44,30,.08);overflow:hidden}
+    .timer-bar-fill{height:100%;border-radius:99px;width:100%;transition:width 250ms linear;background:linear-gradient(90deg,var(--success),var(--accent2),var(--danger))}
+    .timer-text{font-size:13px;font-weight:700;color:var(--muted);min-width:42px;text-align:right}
+    .wanted{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:14px;border:2px dashed;transition:background 300ms ease,border-color 300ms ease}
+    .wanted.daodao{background:var(--daodao-bg);border-color:var(--accent)}
+    .wanted.meimei{background:var(--meimei-bg);border-color:var(--pink)}
+    .wanted.complete{background:#eaf7ee;border-color:var(--success)}
+    .wanted-avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;flex-shrink:0;border:3px solid #fff;box-shadow:0 2px 8px rgba(61,44,30,.1)}
+    .wanted-info{flex:1}
+    .wanted-stamp{font-size:13px;font-weight:800;letter-spacing:2px}
+    .wanted.daodao .wanted-stamp{color:var(--accent)}
+    .wanted.meimei .wanted-stamp{color:var(--pink)}
+    .wanted-text{font-size:18px;font-weight:800;margin-top:2px}
+    .wanted-status{font-size:28px;flex-shrink:0}    .board{
+      position:relative;width:100%;aspect-ratio:1/1;border-radius:18px;overflow:hidden;
+      box-shadow:0 4px 24px rgba(61,44,30,.06);z-index:1;
+      background:repeating-linear-gradient(0deg,transparent,transparent 23px,rgba(139,115,85,.12) 23px,rgba(139,115,85,.12) 25px),repeating-linear-gradient(90deg,rgba(180,160,130,.15) 0 1px,transparent 1px 48px),linear-gradient(180deg,#d4c4a8,#c4b490)
+    }
+    .board::after{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(245,235,215,.55) 30%,transparent 70%);pointer-events:none}
+    .board.flash{animation:board-flash 350ms ease}
+    @keyframes board-flash{0%,100%{filter:brightness(1)}20%,60%{filter:brightness(1.15) saturate(1.3)}}
+    .item{
+      position:absolute;width:70px;height:70px;border-radius:14px;background:var(--card);
+      box-shadow:0 2px 10px rgba(61,44,30,.07);display:flex;align-items:center;justify-content:center;
+      cursor:pointer;transition:transform 120ms ease,opacity 200ms ease,border-color 200ms ease;
+      overflow:visible;z-index:1;border:3px solid transparent
+    }
+    .item:active{transform:scale(.94)}
+    .item.selected{border:3px solid var(--accent)!important;box-shadow:0 0 12px rgba(232,130,107,.45),0 2px 10px rgba(61,44,30,.07)}.item.selected .checkmark{opacity:1;transform:scale(1)}.item.found{opacity:.4;transform:scale(.85);pointer-events:none;border-color:var(--success)}
+    .item.golden{border-color:var(--gold);box-shadow:0 0 14px rgba(244,197,66,.6),0 2px 10px rgba(61,44,30,.07);animation:golden-glow 1.5s ease-in-out infinite}
+    @keyframes golden-glow{0%,100%{box-shadow:0 0 10px rgba(244,197,66,.5),0 2px 10px rgba(61,44,30,.07)}50%{box-shadow:0 0 22px rgba(244,197,66,.75),0 2px 10px rgba(61,44,30,.07)}}
+    .item.highlighted{border-color:var(--gold);box-shadow:0 0 20px rgba(244,197,66,.9);animation:highlight-pulse 300ms ease-in-out 5;z-index:5}
+    @keyframes highlight-pulse{0%,100%{box-shadow:0 0 20px rgba(244,197,66,.9)}50%{box-shadow:0 0 35px rgba(244,197,66,1)}}
+    .item.shake{animation:shake 100ms ease-in-out 5}
+    @keyframes shake{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
+    .checkmark{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--success);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.5);transition:opacity 150ms ease,transform 150ms ease;pointer-events:none;z-index:10}
+    .item.found .checkmark{opacity:1;transform:scale(1)}
+    .polaroid{width:64px;height:66px;background:#fff;border-radius:4px;padding:4px 4px 6px;box-shadow:0 1px 4px rgba(0,0,0,.08);pointer-events:none}
+    .polaroid img{width:56px;height:46px;object-fit:cover;border-radius:2px;display:block}
+    .polaroid .cat-emoji{font-size:36px;line-height:46px;text-align:center;display:block}
+    .fake-plush{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#f5f0eb,#d4c8bb);position:relative}
+    .fake-plush::before{content:"X X";position:absolute;top:20px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:900;color:#4a3a2a;letter-spacing:6px}
+    .fake-plush::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#f0bcbc;left:14px;top:30px;box-shadow:28px 0 0 #f0bcbc}
+    .fake-cookie{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#e8c88a,#c4924e);position:relative}
+    .fake-cookie::before{content:"";position:absolute;inset:6px;border-radius:50%;border:2px dashed rgba(255,255,255,.25)}
+    .fake-cookie::after{content:"\25D5 \25D5";position:absolute;top:16px;left:50%;transform:translateX(-50%);font-size:11px;color:rgba(90,50,20,.5);letter-spacing:3px}
+    .fake-cushion{width:54px;height:46px;border-radius:10px;background:linear-gradient(135deg,#f0d8b8,#e0c098);position:relative;display:flex;align-items:center;justify-content:center;font-size:28px}
+    .fake-boxcat{width:50px;height:44px;background:#c49a6c;border-radius:4px;position:relative}
+    .fake-boxcat::before,.fake-boxcat::after{content:"";position:absolute;top:-14px;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:14px solid #d4ad7e}
+    .fake-boxcat::before{left:10px}.fake-boxcat::after{right:10px}
+    .dist-book{width:36px;height:48px;background:linear-gradient(135deg,#6b8fa3,#4a6d82);border-radius:4px 12px 12px 4px;position:relative}
+    .dist-book::after{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:rgba(255,255,255,.5);border-radius:1px}
+    .dist-ball{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f7d060,#e8943a);box-shadow:inset -4px -4px 8px rgba(0,0,0,.12)}
+    .dist-plant{position:relative;width:38px;height:50px}
+    .dist-plant::before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);width:26px;height:20px;border-radius:50% 50% 0 0;background:#7bb87b}
+    .dist-plant::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:22px;height:24px;border-radius:6px 6px 10px 10px;background:#c4915e}
+    .dist-box{width:40px;height:40px;background:#c49a6c;border-radius:4px;position:relative}
+    .dist-box::before,.dist-box::after{content:"";position:absolute;top:-10px;width:20px;height:10px;background:#d4ad7e;border-radius:3px 3px 0 0}
+    .dist-box::before{left:-2px;transform:rotate(-8deg)}.dist-box::after{right:-2px;transform:rotate(8deg)}
+    .dist-cushion{width:46px;height:32px;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#e8d5b7,#c9a87c)}
+    .dist-cup{width:32px;height:38px;background:linear-gradient(180deg,#fafafa,#e8e8e8);border-radius:4px 4px 10px 10px;position:relative}
+    .dist-cup::after{content:"";position:absolute;right:-9px;top:10px;width:12px;height:18px;border:3px solid #e8e8e8;border-left:none;border-radius:0 6px 6px 0}
+    .dist-frame{width:42px;height:42px;border:4px solid #8b7355;border-radius:4px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+    .dist-yarn{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f0c0c0,#c47878);position:relative}
+    .dist-yarn::after{content:"";position:absolute;right:-8px;top:8px;width:14px;height:4px;background:#d99494;border-radius:2px;transform:rotate(30deg)}
+    .powerup-glass{font-size:36px;filter:drop-shadow(0 2px 3px rgba(218,165,32,.3))}
+    .powerup-bell{font-size:34px;filter:drop-shadow(0 2px 3px rgba(218,165,32,.3))}    .float-text{position:absolute;font-weight:800;font-size:18px;pointer-events:none;z-index:20;animation:float-up 750ms ease-out forwards;white-space:nowrap}
+    @keyframes float-up{from{opacity:1;transform:translate(-50%,0) scale(.8)}to{opacity:0;transform:translate(-50%,-70px) scale(1.15)}}
+    .float-text.combo2{color:#e8a820;font-size:20px}.float-text.combo3{color:#e87820;font-size:22px}.float-text.combo4{color:#f4c542;font-size:26px;text-shadow:0 0 12px rgba(244,197,66,.6)}
+    .float-text.golden{color:#f4c542;font-size:22px;text-shadow:0 0 10px rgba(244,197,66,.5)}
+    .sparkle{position:absolute;pointer-events:none;z-index:18;font-size:16px;animation:sparkle-fly 600ms ease-out forwards}
+    @keyframes sparkle-fly{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+    .bottom-bar{display:flex;align-items:center;gap:12px}
+    .cat-dots{display:flex;gap:6px;flex:1}
+    .cat-dot{width:12px;height:12px;border-radius:50%;background:#d4c8b8;transition:background 200ms ease,box-shadow 200ms ease}
+    .cat-dot.found{background:var(--accent);box-shadow:0 0 8px rgba(232,130,107,.5)}
+    .score-display{font-size:18px;font-weight:800;color:var(--ink);white-space:nowrap}
+    .btn{border:0;cursor:pointer;font:inherit;padding:10px 20px;border-radius:28px;font-weight:700;font-size:15px;transition:transform 100ms ease;touch-action:manipulation}
+    .btn:active{transform:scale(.96)}.btn-restart{background:var(--muted);color:#fff;flex-shrink:0}
+    .submit-row{display:flex;justify-content:center;padding:4px 0}.btn-submit{min-width:200px;padding:14px 24px;border-radius:28px;font-size:17px;font-weight:800;transition:all 200ms ease}.btn-submit:disabled{background:#ccc;color:#999;cursor:not-allowed;opacity:.7}.btn-submit:enabled{background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(232,130,107,.3)}.btn-submit.shake-btn{animation:shake-btn 400ms ease}.btn-submit.wrong{background:var(--danger)!important}@keyframes shake-btn{0%,100%{transform:translateX(0)}15%{transform:translateX(-8px)}30%{transform:translateX(8px)}45%{transform:translateX(-6px)}60%{transform:translateX(6px)}75%{transform:translateX(-3px)}90%{transform:translateX(3px)}}.submit-float{position:absolute;font-weight:800;font-size:16px;color:var(--danger);pointer-events:none;z-index:20;animation:float-up 800ms ease-out forwards;white-space:nowrap}.celebration-overlay{position:fixed;inset:0;z-index:200;background:rgba(255,248,240,.92);display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden}.celebration-overlay.hidden{display:none}.confetti{position:absolute;width:10px;height:10px;border-radius:2px;animation:confetti-fall linear forwards}.celebration-title{font-size:clamp(32px,6vw,56px);font-weight:900;animation:celeb-pop .5s cubic-bezier(.175,.885,.32,1.275) forwards;z-index:10}.celebration-score{font-size:28px;font-weight:800;color:var(--accent);margin-top:16px;z-index:10}.celebration-time{font-size:16px;color:var(--muted);margin-top:8px;z-index:10}.celebration-cats{display:flex;gap:40px;margin:24px 0;z-index:10}.celebration-cat{width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 4px 16px rgba(61,44,30,.12);animation:cat-slide .6s ease forwards;opacity:0}.celebration-cat:nth-child(1){animation-delay:.2s}.celebration-cat:nth-child(2){animation-delay:.4s}@keyframes cat-slide{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}@keyframes celeb-pop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}@keyframes confetti-fall{0%{transform:translateY(-10vh) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}.overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(61,44,30,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:24px}
+    .overlay.hidden{display:none}
+    .modal{background:#fff;border-radius:24px;padding:32px 28px 28px;width:min(360px,100%);text-align:center;box-shadow:0 12px 48px rgba(61,44,30,.18)}
+    .modal-emoji{font-size:56px;margin-bottom:10px}.modal h2{font-size:24px;margin-bottom:8px}
+    .modal p{color:var(--muted);font-size:15px;margin-bottom:6px;line-height:1.6}
+    .modal .btn{margin-top:20px;min-width:160px;font-size:16px;padding:12px 28px}
+    .btn-primary{background:var(--accent);color:#fff}.btn-retry{background:var(--accent2);color:#fff}
+    @media(max-width:420px){
+      .item{width:56px;height:56px;border-radius:12px}.item.golden{box-shadow:0 0 10px rgba(244,197,66,.5),0 2px 6px rgba(61,44,30,.05)}
+      .polaroid{width:54px;height:54px;padding:2px 2px 5px}.polaroid img{width:50px;height:38px}.polaroid .cat-emoji{font-size:30px;line-height:38px}
+      .fake-plush{width:46px;height:46px}.fake-plush::before{top:14px;font-size:10px}.fake-plush::after{width:6px;height:6px;left:10px;top:24px;box-shadow:22px 0 0 #f0bcbc}
+      .fake-cookie{width:44px;height:44px}.fake-cookie::after{top:12px;font-size:9px}
+      .fake-cushion{width:44px;height:38px;font-size:22px}.fake-boxcat{width:40px;height:36px}
+      .fake-boxcat::before,.fake-boxcat::after{border-left-width:7px;border-right-width:7px;border-bottom-width:10px;top:-10px}
+      .dist-book{width:28px;height:38px}.dist-ball{width:34px;height:34px}.dist-plant{width:30px;height:40px}
+      .dist-plant::before{width:20px;height:16px}.dist-plant::after{width:18px;height:20px}
+      .dist-box{width:32px;height:32px}.dist-box::before,.dist-box::after{width:16px;height:8px;top:-8px}
+      .dist-cushion{width:36px;height:26px}.dist-cup{width:26px;height:30px}.dist-cup::after{right:-7px;top:8px;width:10px;height:14px;border-width:2px}
+      .dist-frame{width:34px;height:34px;border-width:3px;font-size:18px}.dist-yarn{width:32px;height:32px}.dist-yarn::after{width:10px;height:3px;top:6px;right:-6px}
+      .wanted-avatar{width:44px;height:44px}.wanted-text{font-size:15px}.board{border-radius:14px}
+    }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <div class="top-bar"><span class="title">🐱 抓小猫</span><span class="level-tag" id="levelTag"></span><span class="lives" id="lives"></span></div>
+    <div class="timer-section"><div class="timer-bar-wrap"><div class="timer-bar-fill" id="timerFill"></div></div><span class="timer-text" id="timerText"></span></div>
+    <div class="wanted" id="wanted"><img class="wanted-avatar" id="wantedAvatar" src="" alt=""><div class="wanted-info"><span class="wanted-stamp" id="wantedStamp">通缉</span><div class="wanted-text" id="wantedText"></div></div><span class="wanted-status" id="wantedStatus">🔍</span></div>
+    <div class="board" id="board"></div><div class="submit-row"><button class="btn btn-submit" id="submitBtn" disabled>提交</button></div>
+    <div class="bottom-bar"><div class="cat-dots" id="catDots"></div><span class="score-display" id="scoreDisplay">0 分</span><button class="btn btn-restart" id="restartBtn">重新开始</button></div>
+  </div>
+  <div class="overlay hidden" id="overlay"><div class="modal" id="modal"><div class="modal-emoji" id="modalEmoji"></div><h2 id="modalTitle"></h2><p id="modalDesc"></p><p id="modalScore"></p><button class="btn" id="modalBtn"></button></div></div>  <script>
+    const LEVELS=[{targetCat:"daodao",items:12,targetCount:4,decoyCatCount:1,fakeCats:0,powerUps:1,time:35,name:"第 1 关 · 新手猫窝"},{targetCat:"meimei",items:16,targetCount:5,decoyCatCount:2,fakeCats:0,powerUps:2,time:33,name:"第 2 关 · 猫咪捉迷藏"},{targetCat:"daodao",items:20,targetCount:4,decoyCatCount:4,fakeCats:2,powerUps:2,time:30,name:"第 3 关 · 满屋小猫咪"},{targetCat:"meimei",items:24,targetCount:4,decoyCatCount:5,fakeCats:3,powerUps:2,time:27,name:"第 4 关 · 猫山猫海"},{targetCat:"daodao",items:30,targetCount:5,decoyCatCount:7,fakeCats:4,powerUps:2,time:25,name:"第 5 关 · 终极捕猫达人"}];
+    const DIST_TYPES=["book","ball","plant","box","cushion","cup","frame","yarn"];
+    const FAKE_TYPES=["fake-plush","fake-cookie","fake-cushion","fake-boxcat"];
+    const POWERUP_TYPES=["glass","bell"];
+    const CAT_PHOTOS={daodao:{prefix:"cats/daodao/dao",ext:".png",max:4,emoji:"🐱"},meimei:{prefix:"cats/meimei/mei",ext:".png",max:6,emoji:"😺"}};
+    const GOLDEN_PER_LEVEL=[1,1,1,1,2];
+    const state={level:0,score:0,timeLeft:0,totalTime:0,totalTimeUsed:0,catsFound:0,catsTotal:0,lives:2,comboCount:0,lastCatchTime:0,targetCat:null,goldenCount:0,timerInterval:null,active:!1};    const els={board:document.getElementById("board"),levelTag:document.getElementById("levelTag"),lives:document.getElementById("lives"),timerFill:document.getElementById("timerFill"),timerText:document.getElementById("timerText"),wanted:document.getElementById("wanted"),wantedAvatar:document.getElementById("wantedAvatar"),wantedStamp:document.getElementById("wantedStamp"),wantedText:document.getElementById("wantedText"),wantedStatus:document.getElementById("wantedStatus"),catDots:document.getElementById("catDots"),scoreDisplay:document.getElementById("scoreDisplay"),overlay:document.getElementById("overlay"),modalEmoji:document.getElementById("modalEmoji"),modalTitle:document.getElementById("modalTitle"),modalDesc:document.getElementById("modalDesc"),modalScore:document.getElementById("modalScore"),modalBtn:document.getElementById("modalBtn"),restartBtn:document.getElementById("restartBtn"),submitBtn:document.getElementById("submitBtn")};
+    function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+    function catPhotoPath(cat,idx){const info=CAT_PHOTOS[cat];if(idx<info.max)return `${info.prefix}${String(idx+1).padStart(2,"0")}${info.ext}`;return null}
+    function renderCatPhoto(el,cat,photoIdx){const path=catPhotoPath(cat,photoIdx);const p=document.createElement("div");p.className="polaroid";const img=document.createElement("img");img.src=path||"";img.alt=cat;img.onerror=function(){this.style.display="none";const em=document.createElement("span");em.className="cat-emoji";em.textContent=CAT_PHOTOS[cat].emoji;p.appendChild(em)};p.appendChild(img);el.appendChild(p)}    function buildLevel(){
+      const cfg=LEVELS[state.level];state.targetCat=cfg.targetCat;state.catsTotal=cfg.targetCount;state.catsFound=0;state.timeLeft=cfg.time;state.totalTime=cfg.time;state.lives=2;state.comboCount=0;state.lastCatchTime=0;state.active=!0;state.goldenCount=GOLDEN_PER_LEVEL[state.level];
+      els.levelTag.textContent=cfg.name;updateLives();updateTimer();updateWanted(!1);
+      const avatarPath=catPhotoPath(cfg.targetCat,0);els.wantedAvatar.src=avatarPath||"";els.wantedAvatar.onerror=function(){this.style.display="none";if(!this.nextSibling||!this.nextSibling.classList.contains("wanted-emoji")){const em=document.createElement("span");em.className="wanted-emoji";em.style.cssText="font-size:48px;line-height:1;";em.textContent=CAT_PHOTOS[cfg.targetCat].emoji;this.parentNode.insertBefore(em,this)}};
+      els.wanted.className="wanted "+cfg.targetCat;els.wantedStamp.textContent="通缉";els.wantedStatus.textContent="🔍";els.wantedText.textContent="找出所有"+(cfg.targetCat==="daodao"?"叨叨":"妹妹")+"！";
+      const items=[];const decoyCat=cfg.targetCat==="daodao"?"meimei":"daodao";
+      const goldenIndices=shuffle([...Array(cfg.targetCount).keys()]).slice(0,state.goldenCount);
+      for(let i=0;i<cfg.targetCount;i++){const photoIdx=i%CAT_PHOTOS[cfg.targetCat].max;items.push({type:"target",cat:cfg.targetCat,photoIdx,id:i,golden:goldenIndices.includes(i)})}
+      for(let i=0;i<cfg.decoyCatCount;i++){const photoIdx=i%CAT_PHOTOS[decoyCat].max;items.push({type:"decoy",cat:decoyCat,photoIdx})}
+      for(let i=0;i<cfg.fakeCats;i++)items.push({type:"fake",kind:FAKE_TYPES[i%FAKE_TYPES.length]});
+      const puCount=cfg.powerUps;for(let i=0;i<puCount;i++)items.push({type:"powerup",kind:POWERUP_TYPES[i%POWERUP_TYPES.length]});
+      const decoyCount=cfg.items-items.length;for(let i=0;i<decoyCount;i++)items.push({type:"dist",kind:DIST_TYPES[i%DIST_TYPES.length]});
+      const shuffled=shuffle(items);const cols=Math.ceil(Math.sqrt(shuffled.length));const rows=Math.ceil(shuffled.length/cols);
+      els.board.innerHTML="";els.catDots.innerHTML="";
+      for(let i=0;i<cfg.targetCount;i++){const dot=document.createElement("span");dot.className="cat-dot";dot.dataset.catId=i;els.catDots.appendChild(dot)}
+      const boardW=els.board.clientWidth;const boardH=els.board.clientHeight;const cellW=boardW/cols;const cellH=boardH/rows;const itemSize=window.innerWidth<=420?56:70;
+      shuffled.forEach((item,idx)=>{
+        const col=idx%cols;const row=Math.floor(idx/cols);const cx=col*cellW+cellW/2;const cy=row*cellH+cellH/2;
+        const offsetX=(Math.random()-.5)*(cellW-itemSize-6);const offsetY=(Math.random()-.5)*(cellH-itemSize-6);
+        const rotate=(Math.random()-.5)*16;
+        const el=document.createElement("div");el.className="item";el.style.left=`${cx+offsetX-itemSize/2}px`;el.style.top=`${cy+offsetY-itemSize/2}px`;el.style.transform=`rotate(${rotate}deg)`;
+        if(item.type==="target"){el.dataset.catType="target";el.dataset.catId=item.id;if(item.golden){el.classList.add("golden");el.dataset.golden="1"}renderCatPhoto(el,item.cat,item.photoIdx);el.addEventListener("click",function(){onCatToggle(el,"target")})}
+        else if(item.type==="decoy"){el.dataset.catType="decoy";renderCatPhoto(el,item.cat,item.photoIdx);el.addEventListener("click",function(){onCatToggle(el,"decoy")})}
+        else if(item.type==="fake"){el.dataset.catType="fake";const inner=document.createElement("div");inner.className=item.kind;el.appendChild(inner);el.addEventListener("click",function(){onCatToggle(el,"fake")})}
+        else if(item.type==="powerup"){const inner=document.createElement("span");inner.className="powerup-"+item.kind;inner.textContent=item.kind==="glass"?"🔍":"🔔";el.appendChild(inner);el.addEventListener("click",()=>onPowerUp(item.kind,el))}
+        else if(item.type==="dist"){el.classList.add("noclick");const inner=document.createElement("div");inner.className="dist-"+item.kind;if(item.kind==="frame")inner.textContent="🏠";el.appendChild(inner);}
+        const check=document.createElement("span");check.className="checkmark";check.textContent="✓";el.appendChild(check);els.board.appendChild(el)
+      })
+    }    function onCatToggle(el,itemType){if(!state.active)return;el.classList.toggle("selected");updateSubmitBtn()}
+    function updateSubmitBtn(){var cfg=LEVELS[state.level];var sel=els.board.querySelectorAll(".item.selected").length;els.submitBtn.textContent="提交";els.submitBtn.disabled=sel===0;if(sel>0)els.submitBtn.className="btn btn-submit"}
+    function onSubmit(){if(!state.active)return;var cfg=LEVELS[state.level];var items=els.board.querySelectorAll(".item");var foundCount=0;var wrongSelected=!1;for(var i=0;i<items.length;i++){var el=items[i];if(!el.classList.contains("selected"))continue;var ct=el.dataset.catType;if(ct==="target")foundCount++;else if(ct==="decoy"||ct==="fake")wrongSelected=!0}if(foundCount>=cfg.targetCount&&!wrongSelected){state.comboCount=Math.max(1,Math.floor((state.timeLeft/state.totalTime)*4));updateWanted(!0);win()}else{state.lives=Math.max(0,state.lives-1);updateLives();var b=els.submitBtn;b.classList.add("shake-btn","wrong");var msg=wrongSelected?"选错了！扣一颗❤️":"还差 "+(cfg.targetCount-foundCount)+" 只！扣一颗❤️";showSubmitFloat(msg);els.board.querySelectorAll(".item.selected").forEach(function(e){e.classList.remove("selected")});setTimeout(function(){b.classList.remove("shake-btn","wrong")},450);updateSubmitBtn();if(state.lives<=0)lose("heartbreak")}}
+    function showSubmitFloat(t){var f=document.createElement("div");f.className="submit-float";f.textContent=t;var r=els.submitBtn.getBoundingClientRect();var br=els.board.getBoundingClientRect();f.style.left=(r.left+r.width/2-br.left)+"px";f.style.top=(r.top-br.top-10)+"px";els.board.appendChild(f);setTimeout(function(){f.remove()},820)}
+    function onPowerUp(kind,el){if(!state.active)return;el.style.opacity="0";el.style.pointerEvents="none";if(kind==="glass"){const targets=els.board.querySelectorAll('.item:not(.found)[data-cat-id]');if(targets.length>0){const pick=targets[Math.floor(Math.random()*targets.length)];pick.classList.add("highlighted");setTimeout(()=>pick.classList.remove("highlighted"),1500)}}else if(kind==="bell"){const targets=els.board.querySelectorAll('.item:not(.found)[data-cat-id]');targets.forEach(t=>{t.classList.add("shake");setTimeout(()=>t.classList.remove("shake"),500)})}}
+    function showFloat(el,text,className){const float=document.createElement("div");float.className="float-text "+(className||"");float.textContent=text;const rect=el.getBoundingClientRect();const boardRect=els.board.getBoundingClientRect();float.style.left=`${rect.left+rect.width/2-boardRect.left}px`;float.style.top=`${rect.top-boardRect.top}px`;els.board.appendChild(float);setTimeout(()=>float.remove(),780)}
+    function spawnSparkles(el,count){const emojis=["✨","⭐","💛","🌟"];const rect=el.getBoundingClientRect();const boardRect=els.board.getBoundingClientRect();const cx=rect.left+rect.width/2-boardRect.left;const cy=rect.top+rect.height/2-boardRect.top;for(let i=0;i<count;i++){const sparkle=document.createElement("span");sparkle.className="sparkle";sparkle.textContent=emojis[Math.floor(Math.random()*emojis.length)];sparkle.style.left=`${cx}px`;sparkle.style.top=`${cy}px`;sparkle.style.setProperty("--dx",`${(Math.random()-.5)*80}px`);sparkle.style.setProperty("--dy",`${-20-Math.random()*50}px`);sparkle.style.animationDelay=`${Math.random()*100}ms`;els.board.appendChild(sparkle);setTimeout(()=>sparkle.remove(),700)}}
+    function updateLives(){let html="";for(let i=0;i<2;i++)html+=i<state.lives?'<span class="heart">❤️</span>':'<span class="heart broken">💔</span>';els.lives.innerHTML=html}
+    function updateTimer(){const pct=Math.max(0,state.timeLeft/state.totalTime);els.timerFill.style.width=`${pct*100}%`;els.timerText.textContent=`${Math.ceil(state.timeLeft)}s`}
+    function updateWanted(complete){if(complete){els.wanted.classList.add("complete");els.wantedStamp.textContent="完成";els.wantedStatus.textContent="✅"}}
+    function tick(){if(!state.active)return;state.timeLeft=Math.max(0,state.timeLeft-.25);updateTimer();if(state.timeLeft<=0)lose("timeout")}
+    function win(){stopTimer();state.active=!1;var targets=els.board.querySelectorAll(".item.selected[data-cat-type=\"target\"]");var catScore=0;var speedBonus=Math.floor((state.timeLeft/state.totalTime)*50);for(var i=0;i<targets.length;i++){var t=targets[i];var base=100+speedBonus;if(t.dataset.golden==="1")base*=3;catScore+=base}var comboMul=Math.max(1,Math.floor((state.timeLeft/state.totalTime)*4));catScore*=comboMul;state.score+=catScore;var timeBonus=Math.floor(state.timeLeft*10);state.score+=timeBonus;state.totalTimeUsed+=state.totalTime-state.timeLeft;var isLast=state.level>=LEVELS.length-1;if(isLast){showCelebration();return}els.modalEmoji.textContent="🎉";els.modalTitle.textContent="过关啦！";els.modalDesc.textContent="猫分 "+catScore+" + 时间奖励 "+timeBonus;els.modalScore.textContent="总分："+state.score+" 分";els.modalBtn.textContent="进入下一关";els.modalBtn.className="btn btn-primary";els.overlay.classList.remove("hidden");els.modalBtn.onclick=function(){els.overlay.classList.add("hidden");state.level++;startLevel()}}
+    function lose(reason){stopTimer();state.active=!1;state.score=Math.max(0,state.score-50);if(reason==="heartbreak"){els.modalEmoji.textContent="💔";els.modalTitle.textContent="点错啦！"}else{els.modalEmoji.textContent="😿";els.modalTitle.textContent="时间到！"}els.modalDesc.textContent=`找到了 ${state.catsFound} / ${state.catsTotal} 只猫咪`;els.modalScore.textContent=`得分：${state.score} 分（-50 惩罚）`;els.modalBtn.textContent="再试一次";els.modalBtn.className="btn btn-retry";els.overlay.classList.remove("hidden");els.modalBtn.onclick=()=>{els.overlay.classList.add("hidden");startLevel()}}
+    function stopTimer(){if(state.timerInterval){clearInterval(state.timerInterval);state.timerInterval=null}}
+    function startLevel(){stopTimer();els.scoreDisplay.textContent=`${state.score} 分`;buildLevel();state.timerInterval=setInterval(tick,250)}
+    function showCelebration(){const overlay=document.createElement("div");overlay.className="celebration-overlay";document.body.appendChild(overlay);const colors=["#e8826b","#f4c542","#6baf7a","#e890a0","#f4a460","#a0d2db","#f7d060","#d4a8cf"];for(let i=0;i<55;i++){const c=document.createElement("div");c.className="confetti";c.style.left=Math.random()*100+"%";c.style.top=-(Math.random()*20)+"%";c.style.background=colors[Math.floor(Math.random()*colors.length)];c.style.width=(6+Math.random()*8)+"px";c.style.height=(6+Math.random()*8)+"px";c.style.animationDuration=(2+Math.random()*3)+"s";c.style.animationDelay=Math.random()*1.5+"s";overlay.appendChild(c)}const title=document.createElement("div");title.className="celebration-title";title.textContent="🎉 恭喜通关！";overlay.appendChild(title);const score=document.createElement("div");score.className="celebration-score";score.textContent="0 分";overlay.appendChild(score);const time=document.createElement("div");time.className="celebration-time";time.textContent=`总用时：${Math.floor(state.totalTimeUsed)} 秒`;overlay.appendChild(time);const cats=document.createElement("div");cats.className="celebration-cats";const img1=document.createElement("img");img1.className="celebration-cat";img1.src=catPhotoPath("daodao",0)||"";img1.onerror=function(){this.style.display="none"};const img2=document.createElement("img");img2.className="celebration-cat";img2.src=catPhotoPath("meimei",0)||"";img2.onerror=function(){this.style.display="none"};cats.appendChild(img1);cats.appendChild(img2);overlay.appendChild(cats);const btn=document.createElement("button");btn.className="btn btn-primary";btn.textContent="再来一次";btn.style.cssText="z-index:10;margin-top:8px;min-width:160px;font-size:16px;padding:12px 28px";btn.onclick=()=>{overlay.remove();resetGame()};overlay.appendChild(btn);let currentScore=0;const targetScore=state.score;const duration=1200;const start=performance.now();function animateScore(now){const elapsed=now-start;const progress=Math.min(elapsed/duration,1);const eased=1-Math.pow(1-progress,3);currentScore=Math.floor(eased*targetScore);score.textContent=`${currentScore} 分`;if(progress<1)requestAnimationFrame(animateScore)}requestAnimationFrame(animateScore)}function resetGame(){stopTimer();state.level=0;state.score=0;state.totalTimeUsed=0;state.active=!1;els.scoreDisplay.textContent="0 分";els.overlay.classList.add("hidden");requestAnimationFrame(()=>startLevel())}
+    els.restartBtn.addEventListener("click",resetGame);els.submitBtn.addEventListener("click",onSubmit);window.addEventListener("resize",()=>{if(state.active)requestAnimationFrame(()=>buildLevel())});requestAnimationFrame(()=>startLevel());
+  </script>
+</body>
+</html>
